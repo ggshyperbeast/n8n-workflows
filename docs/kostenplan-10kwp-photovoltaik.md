@@ -68,7 +68,23 @@ Zum Vergleich: Ratgeber beziffern eine 10-kWp-Anlage inkl. 10-kWh-Speicher 2026 
 
 ---
 
+## 6. Optionale Position: Außenbeleuchtung — 9× LED-Cube, warmweiß (recherchiert 19.07.2026)
+
+Befund aus der Händlersuche: **Wand-Cubes mit 20 W werden als IP65 angeboten; als echte IP67-Cubes fanden sich nur Deko-Leuchtwürfel mit 2,8–6,5 W** (Paulmann Plug & Shine). Einordnung nach IP-Code: IP65 = strahlwassergeschützt (üblich für Fassadenleuchten), IP67 = zusätzlich zeitweise untertauchbar (typisch für Bodeneinbau).
+
+| Variante | Produkt | Einzelpreis | 9 Stück |
+|---|---|---|---|
+| **A — Marken-Qualität** | SLV Theo Pro L (1010187): 20 W, 2700 K warmweiß, IP65, Up/Down, eckig, anthrazit | 211,96 € (UVP 284,41 €) | **1.907,64 €** |
+| **B — günstig** | Noname-20-W-Cube IP65 Up/Down (eBay/Grafner-Klasse) | ~25–40 € *(Annahme: abgeleitet aus Grafner-Umfeld 20–35 € und 6-W-Cubes 13–24 €; konkretes Angebot vor Kauf prüfen)* | **~225–360 €** |
+| **C — echtes IP67** | Paulmann Plug & Shine Lichtobjekt Cube 20 cm, 3000 K, 24 V (Deko-Leuchtwürfel, 2,8 W) | 54,99 € | **494,91 €** + Trafo/Kabel *(Annahme: +100–200 € für 24-V-System, nicht recherchiert)* |
+
+Preis-Leistungs-Empfehlung bei Fassadenmontage: Variante A für „hochwertig", Variante B für „günstig" — beide 20 W warmweiß; IP65 ist bei dieser Bauform der Marktstandard. Variante C nur, wenn IP67 zwingend ist (z. B. bodennah/Staunässe) und die geringere Leistung passt. 9 × 20 W = 180 W Gesamtlast.
+
+---
+
 ## Quellen (abgerufen 19.07.2026)
+
+- Außenbeleuchtung: [mein-leuchtenshop.de — SLV Theo Pro L 20 W 2700 K IP65 211,96 €](https://www.mein-leuchtenshop.de/aussenwandleuchten-up-down/) · [OTTO — Paulmann Plug & Shine Cube IP67 54,99 €](https://www.otto.de/p/paulmann-led-wuerfel-outdoor-plug-shine-lichtobjekt-cube-ip67-3000k-24v-1105718270/) · [METRO — Plug & Shine Cube 30 cm 6,5 W UVP 91,59 €](https://www.metro.de/marktplatz/product/5e950322-74b6-48ea-9892-f0b3af499e1c) · [eBay — 20 W Cube LED Wandleuchte IP65](https://www.ebay.de/itm/355271006657) · [LionsHome — Grafner-Wandleuchten-Übersicht](https://www.lionshome.de/moebel-led-wandleuchte/grafner/)
 
 - Module: [photovoltaik-shop.com — Bauer BS-450 Glas-Glas bifazial 91 €](https://www.photovoltaik-shop.com/solarmodule/modulaufbau/glas-glas,-bifazial/dc-leistung-(wp)/450.html) · [solarvie.at — Astronergy 450 Wp 77,76 €](https://www.solarvie.at/collections/bifacial)
 - Wechselrichter: [kesenci.de — Sungrow SH10T 1.389 €](https://kesenci.de/Sungrow-Hybrid-Wechselrichter-10kW-Notstrom-SH10T) · [solarhandel24.de — SH10T inkl. Smartmeter](https://solarhandel24.de/products/sungrow-sh10t-hybrid-wechselrichter) · [basic-solar.de — SH10T Datenblatt-Infos](https://basic-solar.de/shop/wechselrichter/hybridwechselrichter/sungrow-hybrid/sungrow-sh10t-10-kw-hybrid-wechselrichter-mit-afci-2-0/)

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { BETRIEB, TODO } from "@config/betrieb";
+import { VSBG_HINWEIS_PFLICHTIG } from "@config/rechtstexte";
 import { Rechtsseite } from "@/components/Rechtstext";
 
 export const metadata: Metadata = {
@@ -16,10 +17,11 @@ export const metadata: Metadata = {
  * vollständigem Vor- und Nachnamen als Vertretungsberechtigte, die
  * ladungsfähige Anschrift (kein Postfach), Telefon und E-Mail sowie die
  * USt-IdNr., sofern vorhanden.
+ *
+ * Die Angaben selbst stehen in config/betrieb.ts. Was dort fehlt, wird hier
+ * sichtbar markiert statt stillschweigend weggelassen.
  */
 export default function Impressum() {
-  const fehlt = (w: string) => w === TODO;
-
   return (
     <Rechtsseite titel="Impressum">
       <p className="text-sm text-tief/55">Angaben gemäß § 5 DDG</p>
@@ -30,17 +32,18 @@ export default function Impressum() {
         </p>
         <Zeile wert={BETRIEB.strasse} label="Straße und Hausnummer" />
         <p>
-          {fehlt(BETRIEB.plz) ? <Fehlt label="PLZ" /> : BETRIEB.plz}{" "}
-          {fehlt(BETRIEB.ort) ? <Fehlt label="Ort" /> : BETRIEB.ort}
+          {BETRIEB.plz === TODO ? <Fehlt label="PLZ" /> : BETRIEB.plz}{" "}
+          {BETRIEB.ort === TODO ? <Fehlt label="Ort" /> : BETRIEB.ort}
         </p>
         <p className="mt-2 text-sm text-tief/55">
-          Eine ladungsfähige Anschrift ist Pflicht. Ein Postfach genügt nicht.
+          Die Gesellschaft bürgerlichen Rechts ist keine juristische Person. Es haften die
+          Gesellschafter persönlich.
         </p>
       </Block>
 
       <Block titel="Vertretungsberechtigte Gesellschafter">
         {BETRIEB.gesellschafter.map((g, i) =>
-          fehlt(g) ? (
+          g === TODO ? (
             <p key={i}>
               <Fehlt label={`Vor- und Nachname Gesellschafter ${i + 1}`} />
             </p>
@@ -60,17 +63,56 @@ export default function Impressum() {
           <p>{BETRIEB.ustIdNr}</p>
         ) : (
           <p className="text-tief/60">
-            Sofern vorhanden, hier eintragen (<code>config/betrieb.ts</code>). Existiert keine,
-            entfällt die Angabe — sie darf nicht erfunden werden.
+            Es liegt keine Umsatzsteuer-Identifikationsnummer nach § 27 a UStG vor. Sobald eine
+            erteilt wird, gehört sie hierher (<code>config/betrieb.ts</code>). Sie darf nicht
+            erfunden werden.
+          </p>
+        )}
+      </Block>
+
+      <Block titel="Verantwortlich für den Inhalt">
+        {BETRIEB.gesellschafter[0] === TODO ? (
+          <p>
+            <Fehlt label="Name des inhaltlich Verantwortlichen" />
+          </p>
+        ) : (
+          <p>
+            {BETRIEB.gesellschafter[0]}, Anschrift wie oben
           </p>
         )}
       </Block>
 
       <Block titel="Verbraucherstreitbeilegung">
-        <p className="text-tief/60">
-          TODO: anwaltlich prüfen. Anzugeben ist, ob eine Bereitschaft oder Verpflichtung zur
-          Teilnahme an einem Streitbeilegungsverfahren vor einer Verbraucherschlichtungsstelle
-          besteht.
+        {VSBG_HINWEIS_PFLICHTIG ? (
+          <p>
+            Wir sind zur Teilnahme an einem Streitbeilegungsverfahren vor einer
+            Verbraucherschlichtungsstelle verpflichtet. Zuständig ist die in{" "}
+            <code>config/rechtstexte.ts</code> zu hinterlegende Stelle; Anschrift und Website sind
+            dort zu ergänzen.
+          </p>
+        ) : (
+          <>
+            <p>
+              Wir sind nicht bereit und nicht verpflichtet, an Streitbeilegungsverfahren vor einer
+              Verbraucherschlichtungsstelle teilzunehmen.
+            </p>
+            <p className="mt-2 text-sm text-tief/55">
+              Die allgemeine Informationspflicht nach § 36 Absatz 1 Nummer 1 VSBG trifft
+              Unternehmer nicht, die am 31. Dezember des vorangegangenen Jahres zehn oder weniger
+              Personen beschäftigt haben. Dieser Satz steht hier freiwillig, weil er Klarheit
+              schafft. Steigt die Zahl der Beschäftigten über zehn, wird die Angabe verpflichtend —
+              dann <code>VSBG_HINWEIS_PFLICHTIG</code> umstellen.
+            </p>
+          </>
+        )}
+      </Block>
+
+      <Block titel="Haftung für Links">
+        <p>
+          Soweit diese Seite auf externe Websites verweist, haben wir auf deren Inhalte keinen
+          Einfluss. Für die Inhalte verlinkter Seiten ist stets deren Anbieter verantwortlich. Zum
+          Zeitpunkt der Verlinkung waren keine Rechtsverstöße erkennbar. Werden uns
+          Rechtsverletzungen bekannt, entfernen wir den Link umgehend.
         </p>
       </Block>
     </Rechtsseite>

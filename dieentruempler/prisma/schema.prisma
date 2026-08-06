@@ -1,0 +1,83 @@
+// Datenmodell nach Briefing Abschnitt 7.
+//
+// Der Zweck dieser Tabelle ist nicht Buchhaltung, sondern Kalibrierung: Die
+// oberen Felder entstehen automatisch aus dem Formular, die unteren werden nach
+// dem Auftrag von Hand nachgetragen. Aus beidem zusammen lässt sich nach 15 bis
+// 20 Aufträgen der echte Preis pro Kubikmeter zurückrechnen.
+
+// Prisma 7: Die Verbindungs-URL steht nicht mehr hier, sondern in
+// prisma.config.ts (für Migrationen) und wird zur Laufzeit über einen
+// Driver-Adapter an den PrismaClient übergeben. Siehe src/lib/db.ts.
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Lead {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+
+  // ---- Eingaben aus dem Formular ----
+  objektart      String
+  flaecheM2      Int?
+  zimmerzahl     Int?
+  fuellgrad      String
+  etage          Int
+  aufzug         Boolean
+  zufahrtLkw     Boolean
+  besonderheiten String[]
+  wunschzeitraum String?
+
+  // ---- Kontakt ----
+  name    String
+  telefon String
+  email   String
+  plz     String
+  adresse String?
+
+  // ---- Berechnung zum Zeitpunkt der Anfrage ----
+  geschaetztUnten Int
+  geschaetztOben  Int
+  // Ohne dieses Feld lässt sich später nicht mehr rekonstruieren, mit welchen
+  // Faktoren eine alte Schätzung entstanden ist. Nicht entfernen.
+  pricingVersion  String
+
+  // ---- Fotos ----
+  fotoUrls    String[]
+  // Modelleinstufung (wenig|normal|voll|extrem) + erkannte Sonderfälle.
+  // Geht an den Betrieb, nicht an den Kunden.
+  fotoAnalyse Json?
+
+  // ---- Einwilligungen, mit Nachweis ----
+  // Die Schätzung per Mail ist die angeforderte Leistung und braucht keine
+  // Einwilligung. Werbung braucht eine — deshalb steht sie hier getrennt.
+  newsletterOptIn   Boolean   @default(false)
+  optInBestaetigtAm DateTime?
+  optInIp           String?
+
+  // ---- Widerruf, Nachweis nach § 357a Abs. 2 BGB ----
+  // Wird gesetzt, wenn der Kunde beim Termin unterschreibt. Ohne beide
+  // Zeitstempel besteht bei Widerruf nach vollständiger Leistung kein
+  // Anspruch auf Wertersatz.
+  widerrufBelehrtAm     DateTime?
+  vorzeitigerBeginnAm   DateTime?
+
+  // ---- Kalibrierung, manuell nach dem Auftrag gepflegt ----
+  status            String    @default("neu")
+  besichtigtAm      DateTime?
+  angebotspreis     Int?
+  auftragErteilt    Boolean?
+  istVolumenM3      Float?
+  istArbeitsstunden Float?
+  istEntsorgung     Int?
+  erloesWertanrech  Int?
+  endpreis          Int?
+  notizen           String?
+
+  @@index([createdAt])
+  @@index([status])
+}

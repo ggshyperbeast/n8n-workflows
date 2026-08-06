@@ -60,22 +60,44 @@ function n(wert: string): number | null {
 
 const SPEICHER_SCHLUESSEL = "entruempler.kostensaetze.v1";
 
+const LEER_KOPF = {
+  datum: "",
+  bearbeiter: "",
+  kunde: "",
+  telefon: "",
+  adresse: "",
+  leadId: "",
+  objektart: "",
+  etage: "",
+  aufzug: false,
+  zufahrt: false,
+  tragwegM: "",
+  entfernungKm: "",
+};
+
+const LEER_AUFWAND = {
+  personen: "",
+  stunden: "",
+  einsatztage: "",
+  fahrten: "",
+  dichte: "",
+  tonnenSonder: "",
+  sonstigesText: "",
+  sonstigesBetrag: "",
+};
+
+const LEER_PREIS = {
+  wertanrechnung: "",
+  ustSatz: "",
+  onlineUnten: "",
+  onlineOben: "",
+  festpreis: "",
+  termin: "",
+};
+
 export function Kalkulationsbogen() {
   /* ---------------------------------------------------- Kopfdaten */
-  const [kopf, setKopf] = useState({
-    datum: "",
-    bearbeiter: "",
-    kunde: "",
-    telefon: "",
-    adresse: "",
-    leadId: "",
-    objektart: "",
-    etage: "",
-    aufzug: false,
-    zufahrt: false,
-    tragwegM: "",
-    entfernungKm: "",
-  });
+  const [kopf, setKopf] = useState(LEER_KOPF);
 
   /* ---------------------------------------------------- Räume */
   const [raeume, setRaeume] = useState<Raum[]>(() =>
@@ -87,16 +109,7 @@ export function Kalkulationsbogen() {
   const [sonderNotiz, setSonderNotiz] = useState("");
 
   /* ---------------------------------------------------- Aufwand */
-  const [aufwand, setAufwand] = useState({
-    personen: "",
-    stunden: "",
-    einsatztage: "",
-    fahrten: "",
-    dichte: "",
-    tonnenSonder: "",
-    sonstigesText: "",
-    sonstigesBetrag: "",
-  });
+  const [aufwand, setAufwand] = useState(LEER_AUFWAND);
 
   /* ---------------------------------------------------- Eigene Sätze */
   const [saetze, setSaetze] = useState<Record<string, string>>(() =>
@@ -123,19 +136,49 @@ export function Kalkulationsbogen() {
   }
 
   /* ---------------------------------------------------- Preisbildung */
-  const [preis, setPreis] = useState({
-    wertanrechnung: "",
-    ustSatz: "",
-    onlineUnten: "",
-    onlineOben: "",
-    festpreis: "",
-    termin: "",
-  });
+  const [preis, setPreis] = useState(LEER_PREIS);
 
   const [blanko, setBlanko] = useState(false);
 
+  /*
+    ------------------------------------------------------------------
+    BLANKO: was der Bogen ANZEIGT, nicht was er speichert
+    ------------------------------------------------------------------
+    Im Blanko-Modus wird ein leerer Datensatz gerendert statt der echte.
+    Die Werte im Formular bleiben unangetastet — ein Druck darf nichts
+    löschen.
+
+    Ein erster Versuch hatte das über CSS gelöst (`color: transparent` auf
+    den Eingabefeldern). Das war in beide Richtungen falsch: Die
+    vorgedruckten Raumnamen verschwanden, obwohl sie auf einem Blankobogen
+    gerade die Vorlage sind — und Summen, Preistabelle und Auswahlfelder
+    standen weiter da, weil sie keine Eingabefelder sind. Aufgefallen ist
+    das erst im gedruckten PDF.
+
+    Die Raumnamen bleiben deshalb bewusst stehen: Sie sind das Gerüst, an
+    dem man beim Rundgang entlanggeht.
+  */
+  const zKopf = blanko ? LEER_KOPF : kopf;
+  const zRaeume = blanko ? RAUM_VORLAGE.map((name) => leererRaum(name)) : raeume;
+  const zAufwand = blanko ? LEER_AUFWAND : aufwand;
+  const zPreis = blanko ? LEER_PREIS : preis;
+  const zSonder = blanko ? {} : sonder;
+  const zSonderNotiz = blanko ? "" : sonderNotiz;
+  const zSaetze = blanko
+    ? Object.fromEntries(KOSTENSAETZE.map((k) => [k.id, ""]))
+    : saetze;
+
+  /** Berechnete Werte bleiben auf dem Blankobogen leer — nicht „0 €". */
+  const zeig = (wert: string) => (blanko ? "" : wert);
+
   /* ---------------------------------------------------- Rechnung */
   const rechnung = useMemo(() => {
+    const raeume = zRaeume;
+    const aufwand = zAufwand;
+    const saetze = zSaetze;
+    const kopf = zKopf;
+    const preis = zPreis;
+
     const volumenJeRaum = raeume.map((r) => {
       const manuell = n(r.volumen);
       if (manuell !== null) return manuell;
@@ -158,36 +201,36 @@ export function Kalkulationsbogen() {
 
     const satz = (id: string) => n(saetze[id] ?? "");
 
-    const arbeit = satz("stundensatzPerson") !== null ? personenstunden * satz("stundensatzPerson")! : null;
-    const fahrzeug =
-      satz("fahrzeugProTag") !== null ? (n(aufwand.einsatztage) ?? 0) * satz("fahrzeugProTag")! : null;
-    const entsorgung =
-      satz("entsorgungProTonne") !== null && tonnen !== null
-        ? tonnen * satz("entsorgungProTonne")!
-        : null;
-    const sondermuell =
-      satz("entsorgungProTonneSonder") !== null
-        ? (n(aufwand.tonnenSonder) ?? 0) * satz("entsorgungProTonneSonder")!
-        : null;
-    const anfahrt =
-      satz("anfahrtProKm") !== null
-        ? (n(kopf.entfernungKm) ?? 0) * 2 * (n(aufwand.fahrten) ?? 1) * satz("anfahrtProKm")!
-        : null;
-    const sonstiges = n(aufwand.sonstigesBetrag);
+    /*
+      Eine Position ist nur dann eine Lücke, wenn sie tatsächlich anfällt.
 
+      Ist die Menge null — kein Sondermüll, keine getrennt abgerechnete
+      Anfahrt —, kostet sie null, egal ob ein Satz hinterlegt ist. Würde
+      hier trotzdem „Satz fehlt" stehen, meldete der Bogen im Normalfall
+      dauerhaft eine unvollständige Kalkulation. Eine Warnung, die immer
+      leuchtet, liest nach der dritten Besichtigung niemand mehr.
+    */
+    const position = (menge: number, satzId: string) => {
+      if (menge === 0) return { wert: 0, luecke: false };
+      const s = satz(satzId);
+      return s === null ? { wert: null, luecke: true } : { wert: menge * s, luecke: false };
+    };
+
+    const fahrten = n(aufwand.fahrten) ?? 1;
     const posten = [
-      { label: "Arbeitszeit", wert: arbeit, fehltSatz: satz("stundensatzPerson") === null },
-      { label: "Fahrzeug", wert: fahrzeug, fehltSatz: satz("fahrzeugProTag") === null },
-      { label: "Entsorgung", wert: entsorgung, fehltSatz: satz("entsorgungProTonne") === null },
-      { label: "Sondermüll", wert: sondermuell, fehltSatz: satz("entsorgungProTonneSonder") === null },
-      { label: "Anfahrt", wert: anfahrt, fehltSatz: satz("anfahrtProKm") === null },
-      { label: "Sonstiges", wert: sonstiges, fehltSatz: false },
+      { label: "Arbeitszeit", ...position(personenstunden, "stundensatzPerson") },
+      { label: "Fahrzeug", ...position(n(aufwand.einsatztage) ?? 0, "fahrzeugProTag") },
+      { label: "Entsorgung", ...position(tonnen ?? 0, "entsorgungProTonne") },
+      { label: "Sondermüll", ...position(n(aufwand.tonnenSonder) ?? 0, "entsorgungProTonneSonder") },
+      // Hin und zurück je Fahrt.
+      { label: "Anfahrt", ...position((n(kopf.entfernungKm) ?? 0) * 2 * fahrten, "anfahrtProKm") },
+      { label: "Sonstiges", wert: n(aufwand.sonstigesBetrag) ?? 0, luecke: false },
     ];
 
-    // Fehlt ein Satz, dessen Position tatsächlich gebraucht wird, ist die
-    // Summe unvollständig. Dann wird KEIN Gesamtpreis angezeigt — eine
-    // Kalkulation mit Lücke sieht sonst aus wie eine vollständige.
-    const gebrauchteLuecken = posten.filter((p) => p.fehltSatz && p.wert === null);
+    // Fehlt ein Satz zu einer Position, die anfällt, ist die Summe
+    // unvollständig. Dann wird KEIN Gesamtpreis angezeigt — eine Kalkulation
+    // mit Lücke sieht sonst aus wie eine vollständige.
+    const gebrauchteLuecken = posten.filter((p) => p.luecke);
     const direkt = posten.reduce((a, p) => a + (p.wert ?? 0), 0);
 
     const gemein = n(saetze.gemeinkostenProzent ?? "");
@@ -231,7 +274,7 @@ export function Kalkulationsbogen() {
       ],
       preisProM3: netto !== null && gesamtVolumen > 0 ? netto / gesamtVolumen : null,
     };
-  }, [raeume, aufwand, saetze, kopf.entfernungKm, preis]);
+  }, [zRaeume, zAufwand, zSaetze, zKopf, zPreis]);
 
   /* ---------------------------------------------------- Ausgabe */
   return (
@@ -244,27 +287,39 @@ export function Kalkulationsbogen() {
         {/* -------------------------------------------------- A */}
         <Abschnitt buchstabe="A" titel="Objekt und Kontakt">
           <div className="grid grid-cols-2 gap-x-5 gap-y-3 sm:grid-cols-3">
-            <Zeile label="Datum" wert={kopf.datum} onChange={(v) => setKopf({ ...kopf, datum: v })} typ="date" />
-            <Zeile label="Aufgenommen von" wert={kopf.bearbeiter} onChange={(v) => setKopf({ ...kopf, bearbeiter: v })} />
-            <Zeile label="Lead-Nr. (aus /intern)" wert={kopf.leadId} onChange={(v) => setKopf({ ...kopf, leadId: v })} />
-            <Zeile label="Kunde" wert={kopf.kunde} onChange={(v) => setKopf({ ...kopf, kunde: v })} />
-            <Zeile label="Telefon" wert={kopf.telefon} onChange={(v) => setKopf({ ...kopf, telefon: v })} />
-            <Zeile label="Entfernung (km, einfach)" wert={kopf.entfernungKm} onChange={(v) => setKopf({ ...kopf, entfernungKm: v })} typ="number" />
+            {/*
+              Bewusst ein Textfeld und kein <input type="date">: Der
+              Datumswähler druckt seinen Platzhalter im Format des Browsers
+              mit — auf einem deutschen Bogen stand dort „mm/dd/yyyy", und im
+              ausgefüllten Druck „08/06/2026". Auf Papier wird das Datum
+              ohnehin von Hand eingetragen.
+            */}
+            <Zeile
+              label="Datum"
+              wert={zKopf.datum}
+              onChange={(v) => setKopf({ ...kopf, datum: v })}
+              platzhalter="TT.MM.JJJJ"
+            />
+            <Zeile label="Aufgenommen von" wert={zKopf.bearbeiter} onChange={(v) => setKopf({ ...kopf, bearbeiter: v })} />
+            <Zeile label="Lead-Nr. (aus /intern)" wert={zKopf.leadId} onChange={(v) => setKopf({ ...kopf, leadId: v })} />
+            <Zeile label="Kunde" wert={zKopf.kunde} onChange={(v) => setKopf({ ...kopf, kunde: v })} />
+            <Zeile label="Telefon" wert={zKopf.telefon} onChange={(v) => setKopf({ ...kopf, telefon: v })} />
+            <Zeile label="Entfernung (km, einfach)" wert={zKopf.entfernungKm} onChange={(v) => setKopf({ ...kopf, entfernungKm: v })} typ="number" />
             <div className="col-span-2 sm:col-span-3">
-              <Zeile label="Objektadresse" wert={kopf.adresse} onChange={(v) => setKopf({ ...kopf, adresse: v })} />
+              <Zeile label="Objektadresse" wert={zKopf.adresse} onChange={(v) => setKopf({ ...kopf, adresse: v })} />
             </div>
             <Auswahlzeile
               label="Objektart"
-              wert={kopf.objektart}
+              wert={zKopf.objektart}
               onChange={(v) => setKopf({ ...kopf, objektart: v })}
               optionen={OBJEKTARTEN.map((o) => ({ id: o.id, label: o.label }))}
             />
-            <Zeile label="Etage" wert={kopf.etage} onChange={(v) => setKopf({ ...kopf, etage: v })} />
-            <Zeile label="Tragweg zum Fahrzeug (m)" wert={kopf.tragwegM} onChange={(v) => setKopf({ ...kopf, tragwegM: v })} typ="number" />
+            <Zeile label="Etage" wert={zKopf.etage} onChange={(v) => setKopf({ ...kopf, etage: v })} />
+            <Zeile label="Tragweg zum Fahrzeug (m)" wert={zKopf.tragwegM} onChange={(v) => setKopf({ ...kopf, tragwegM: v })} typ="number" />
           </div>
           <div className="mt-4 flex flex-wrap gap-6">
-            <Haken label="Aufzug vorhanden" checked={kopf.aufzug} onChange={(v) => setKopf({ ...kopf, aufzug: v })} />
-            <Haken label="LKW-Zufahrt bis vor die Tür" checked={kopf.zufahrt} onChange={(v) => setKopf({ ...kopf, zufahrt: v })} />
+            <Haken label="Aufzug vorhanden" checked={zKopf.aufzug} onChange={(v) => setKopf({ ...kopf, aufzug: v })} />
+            <Haken label="LKW-Zufahrt bis vor die Tür" checked={zKopf.zufahrt} onChange={(v) => setKopf({ ...kopf, zufahrt: v })} />
           </div>
         </Abschnitt>
 
@@ -286,7 +341,7 @@ export function Kalkulationsbogen() {
                 </tr>
               </thead>
               <tbody>
-                {raeume.map((r, i) => (
+                {zRaeume.map((r, i) => (
                   <tr key={i} className="border-b border-linie">
                     <td className="py-1 pr-2">
                       <input
@@ -322,7 +377,7 @@ export function Kalkulationsbogen() {
                         value={r.volumen}
                         inputMode="decimal"
                         placeholder={
-                          rechnung.volumenJeRaum[i] > 0
+                          !blanko && rechnung.volumenJeRaum[i] > 0
                             ? zahl(rechnung.volumenJeRaum[i], 1)
                             : ""
                         }
@@ -343,9 +398,9 @@ export function Kalkulationsbogen() {
               <tfoot>
                 <tr className="border-t-2 border-tief font-semibold">
                   <td className="py-2">Summe</td>
-                  <td className="ziffern py-2">{zahl(rechnung.gesamtFlaeche, 0)}</td>
+                  <td className="ziffern py-2">{zeig(zahl(rechnung.gesamtFlaeche, 0))}</td>
                   <td />
-                  <td className="ziffern py-2">{zahl(rechnung.gesamtVolumen, 1)}</td>
+                  <td className="ziffern py-2">{zeig(zahl(rechnung.gesamtVolumen, 1))}</td>
                   <td />
                 </tr>
               </tfoot>
@@ -368,7 +423,7 @@ export function Kalkulationsbogen() {
               <Haken
                 key={b.id}
                 label={`${b.label}${b.besichtigungPflicht ? " (immer prüfen)" : ""}`}
-                checked={!!sonder[b.id]}
+                checked={!!zSonder[b.id]}
                 onChange={(v) => setSonder({ ...sonder, [b.id]: v })}
               />
             ))}
@@ -376,30 +431,30 @@ export function Kalkulationsbogen() {
               <Haken
                 key={extra}
                 label={extra}
-                checked={!!sonder[extra]}
+                checked={!!zSonder[extra]}
                 onChange={(v) => setSonder({ ...sonder, [extra]: v })}
               />
             ))}
           </div>
           <div className="mt-4">
-            <Zeile label="Notizen zu den Sonderposten" wert={sonderNotiz} onChange={setSonderNotiz} />
+            <Zeile label="Notizen zu den Sonderposten" wert={zSonderNotiz} onChange={setSonderNotiz} />
           </div>
         </Abschnitt>
 
         {/* -------------------------------------------------- D */}
         <Abschnitt buchstabe="D" titel="Aufwand" className="seitenumbruch">
           <div className="grid grid-cols-2 gap-x-5 gap-y-3 sm:grid-cols-4">
-            <Zeile label="Personen" wert={aufwand.personen} onChange={(v) => setAufwand({ ...aufwand, personen: v })} typ="number" />
-            <Zeile label="Stunden je Person" wert={aufwand.stunden} onChange={(v) => setAufwand({ ...aufwand, stunden: v })} typ="number" />
-            <Zeile label="Einsatztage" wert={aufwand.einsatztage} onChange={(v) => setAufwand({ ...aufwand, einsatztage: v })} typ="number" />
-            <Zeile label="Fahrten zur Entsorgung" wert={aufwand.fahrten} onChange={(v) => setAufwand({ ...aufwand, fahrten: v })} typ="number" />
+            <Zeile label="Personen" wert={zAufwand.personen} onChange={(v) => setAufwand({ ...aufwand, personen: v })} typ="number" />
+            <Zeile label="Stunden je Person" wert={zAufwand.stunden} onChange={(v) => setAufwand({ ...aufwand, stunden: v })} typ="number" />
+            <Zeile label="Einsatztage" wert={zAufwand.einsatztage} onChange={(v) => setAufwand({ ...aufwand, einsatztage: v })} typ="number" />
+            <Zeile label="Fahrten zur Entsorgung" wert={zAufwand.fahrten} onChange={(v) => setAufwand({ ...aufwand, fahrten: v })} typ="number" />
           </div>
 
           <div className="mt-4 grid grid-cols-2 gap-x-5 gap-y-3 sm:grid-cols-4">
             <div>
               <Zeile
                 label="Schüttdichte (t je m³)"
-                wert={aufwand.dichte}
+                wert={zAufwand.dichte}
                 onChange={(v) => setAufwand({ ...aufwand, dichte: v })}
                 typ="number"
               />
@@ -416,17 +471,17 @@ export function Kalkulationsbogen() {
                 ))}
               </div>
             </div>
-            <Zeile label="davon Sondermüll (t)" wert={aufwand.tonnenSonder} onChange={(v) => setAufwand({ ...aufwand, tonnenSonder: v })} typ="number" />
-            <Zeile label="Sonstiges (Text)" wert={aufwand.sonstigesText} onChange={(v) => setAufwand({ ...aufwand, sonstigesText: v })} />
-            <Zeile label="Sonstiges (EUR)" wert={aufwand.sonstigesBetrag} onChange={(v) => setAufwand({ ...aufwand, sonstigesBetrag: v })} typ="number" />
+            <Zeile label="davon Sondermüll (t)" wert={zAufwand.tonnenSonder} onChange={(v) => setAufwand({ ...aufwand, tonnenSonder: v })} typ="number" />
+            <Zeile label="Sonstiges (Text)" wert={zAufwand.sonstigesText} onChange={(v) => setAufwand({ ...aufwand, sonstigesText: v })} />
+            <Zeile label="Sonstiges (EUR)" wert={zAufwand.sonstigesBetrag} onChange={(v) => setAufwand({ ...aufwand, sonstigesBetrag: v })} typ="number" />
           </div>
 
           <dl className="mt-5 flex flex-wrap gap-x-10 gap-y-2 border-t border-linie pt-3 text-sm">
-            <Kennzahl label="Personenstunden" wert={`${zahl(rechnung.personenstunden, 1)} h`} />
-            <Kennzahl label="Räumgut" wert={`${zahl(rechnung.gesamtVolumen, 1)} m³`} />
+            <Kennzahl label="Personenstunden" wert={zeig(`${zahl(rechnung.personenstunden, 1)} h`)} />
+            <Kennzahl label="Räumgut" wert={zeig(`${zahl(rechnung.gesamtVolumen, 1)} m³`)} />
             <Kennzahl
               label="Geschätzte Tonnage"
-              wert={rechnung.tonnen !== null ? `${zahl(rechnung.tonnen, 2)} t` : "Dichte fehlt"}
+              wert={zeig(rechnung.tonnen !== null ? `${zahl(rechnung.tonnen, 2)} t` : "Dichte fehlt")}
             />
           </dl>
         </Abschnitt>
@@ -442,7 +497,7 @@ export function Kalkulationsbogen() {
               <div key={k.id}>
                 <Zeile
                   label={`${k.label} (${k.einheit})`}
-                  wert={saetze[k.id] ?? ""}
+                  wert={zSaetze[k.id] ?? ""}
                   onChange={(v) => setzeSatz(k.id, v)}
                   typ="number"
                 />
@@ -460,31 +515,31 @@ export function Kalkulationsbogen() {
                 <tr key={p.label} className="border-b border-linie">
                   <td className="py-1.5">{p.label}</td>
                   <td className="ziffern py-1.5 text-right">
-                    {p.wert !== null ? euro(p.wert) : <span className="text-petrol">Satz fehlt</span>}
+                    {blanko ? "" : p.wert !== null ? euro(p.wert) : <span className="text-petrol">Satz fehlt</span>}
                   </td>
                 </tr>
               ))}
               <tr className="border-b-2 border-tief font-semibold">
                 <td className="py-2">Direkte Kosten</td>
-                <td className="ziffern py-2 text-right">{euro(rechnung.direkt)}</td>
+                <td className="ziffern py-2 text-right">{zeig(euro(rechnung.direkt))}</td>
               </tr>
               <tr className="border-b border-linie">
                 <td className="py-1.5">+ Gemeinkosten</td>
                 <td className="ziffern py-1.5 text-right">
-                  {rechnung.selbstkosten !== null ? euro(rechnung.selbstkosten - rechnung.direkt) : "—"}
+                  {zeig(rechnung.selbstkosten !== null ? euro(rechnung.selbstkosten - rechnung.direkt) : "—")}
                 </td>
               </tr>
               <tr className="border-b border-linie">
                 <td className="py-1.5">= Selbstkosten</td>
                 <td className="ziffern py-1.5 text-right">
-                  {rechnung.selbstkosten !== null ? euro(rechnung.selbstkosten) : "—"}
+                  {zeig(rechnung.selbstkosten !== null ? euro(rechnung.selbstkosten) : "—")}
                 </td>
               </tr>
               <tr className="border-b border-linie">
                 <td className="py-1.5">− Wertanrechnung</td>
                 <td className="py-1.5 text-right">
                   <input
-                    value={preis.wertanrechnung}
+                    value={zPreis.wertanrechnung}
                     inputMode="decimal"
                     onChange={(e) => setPreis({ ...preis, wertanrechnung: e.target.value })}
                     className={felderKlasse + " ziffern w-24 text-right"}
@@ -494,14 +549,14 @@ export function Kalkulationsbogen() {
               <tr className="border-b-2 border-tief text-base font-bold">
                 <td className="py-2.5">Angebotspreis netto</td>
                 <td className="ziffern py-2.5 text-right">
-                  {rechnung.netto !== null ? euro(rechnung.netto) : "—"}
+                  {zeig(rechnung.netto !== null ? euro(rechnung.netto) : "—")}
                 </td>
               </tr>
               <tr className="border-b border-linie">
                 <td className="py-1.5">
                   + Umsatzsteuer{" "}
                   <input
-                    value={preis.ustSatz}
+                    value={zPreis.ustSatz}
                     inputMode="decimal"
                     placeholder="%"
                     onChange={(e) => setPreis({ ...preis, ustSatz: e.target.value })}
@@ -509,15 +564,17 @@ export function Kalkulationsbogen() {
                   />
                 </td>
                 <td className="ziffern py-1.5 text-right">
-                  {rechnung.brutto !== null && rechnung.netto !== null
-                    ? euro(rechnung.brutto - rechnung.netto)
-                    : "—"}
+                  {zeig(
+                    rechnung.brutto !== null && rechnung.netto !== null
+                      ? euro(rechnung.brutto - rechnung.netto)
+                      : "—",
+                  )}
                 </td>
               </tr>
               <tr className="text-base font-bold">
                 <td className="py-2.5">Angebotspreis brutto</td>
                 <td className="ziffern py-2.5 text-right">
-                  {rechnung.brutto !== null ? euro(rechnung.brutto) : "—"}
+                  {zeig(rechnung.brutto !== null ? euro(rechnung.brutto) : "—")}
                 </td>
               </tr>
             </tbody>
@@ -545,19 +602,19 @@ export function Kalkulationsbogen() {
           hinweis="Das ist der Punkt, an dem die Preisliste lernt. Nach 15 bis 20 Aufträgen zeigt dieser Abgleich, ob der Marktwert von 95 EUR je m³ für diesen Betrieb zu hoch oder zu niedrig war."
         >
           <div className="grid grid-cols-2 gap-x-5 gap-y-3 sm:grid-cols-4">
-            <Zeile label="Online geschätzt von" wert={preis.onlineUnten} onChange={(v) => setPreis({ ...preis, onlineUnten: v })} typ="number" />
-            <Zeile label="Online geschätzt bis" wert={preis.onlineOben} onChange={(v) => setPreis({ ...preis, onlineOben: v })} typ="number" />
+            <Zeile label="Online geschätzt von" wert={zPreis.onlineUnten} onChange={(v) => setPreis({ ...preis, onlineUnten: v })} typ="number" />
+            <Zeile label="Online geschätzt bis" wert={zPreis.onlineOben} onChange={(v) => setPreis({ ...preis, onlineOben: v })} typ="number" />
             <Kennzahl
               label="Abweichung"
-              wert={
+              wert={zeig(
                 rechnung.abweichung !== null
                   ? `${rechnung.abweichung > 0 ? "+" : ""}${zahl(rechnung.abweichung, 1)} %`
-                  : "—"
-              }
+                  : "—",
+              )}
             />
             <Kennzahl
               label="Echter Preis je m³"
-              wert={rechnung.preisProM3 !== null ? euro(rechnung.preisProM3) : "—"}
+              wert={zeig(rechnung.preisProM3 !== null ? euro(rechnung.preisProM3) : "—")}
             />
           </div>
           <p className="mt-3 text-[11px] text-tief/45">
@@ -568,8 +625,8 @@ export function Kalkulationsbogen() {
         {/* -------------------------------------------------- H */}
         <Abschnitt buchstabe="H" titel="Vereinbarung" className="block-zusammen">
           <div className="grid grid-cols-2 gap-x-5 gap-y-3">
-            <Zeile label="Vereinbarter Festpreis (EUR)" wert={preis.festpreis} onChange={(v) => setPreis({ ...preis, festpreis: v })} typ="number" />
-            <Zeile label="Termin der Räumung" wert={preis.termin} onChange={(v) => setPreis({ ...preis, termin: v })} />
+            <Zeile label="Vereinbarter Festpreis (EUR)" wert={zPreis.festpreis} onChange={(v) => setPreis({ ...preis, festpreis: v })} typ="number" />
+            <Zeile label="Termin der Räumung" wert={zPreis.termin} onChange={(v) => setPreis({ ...preis, termin: v })} />
           </div>
 
           {/*
@@ -670,39 +727,37 @@ function Werkzeugleiste({
   blanko: boolean;
   setBlanko: (b: boolean) => void;
 }) {
+  /*
+    Ein Schalter und ein Knopf, statt zweier Knöpfe, die im Verborgenen den
+    Zustand umschalten. Vorher ließ sich der Blankobogen gar nicht ansehen —
+    man druckte ihn blind und sah erst auf dem Papier, was fehlt. Jetzt ist
+    die Blanko-Ansicht sichtbar, und gedruckt wird genau das, was auf dem
+    Bildschirm steht.
+  */
   return (
-    <div className="kein-druck sticky top-16 z-30 mb-6 flex flex-wrap items-center gap-3 border-2 border-tief bg-white p-3">
+    <div className="kein-druck sticky top-16 z-30 mb-6 flex flex-wrap items-center gap-x-5 gap-y-3 border-2 border-tief bg-white p-3">
       <button
         type="button"
-        onClick={() => {
-          setBlanko(false);
-          requestAnimationFrame(() => window.print());
-        }}
+        onClick={() => window.print()}
         className="bg-signal px-4 py-2.5 font-display text-sm font-bold text-tief"
       >
-        Ausgefüllt drucken
+        Drucken
       </button>
-      <button
-        type="button"
-        onClick={() => {
-          setBlanko(true);
-          // Erst neu zeichnen lassen, dann drucken — sonst landet der
-          // alte Zustand im Druckbild.
-          requestAnimationFrame(() =>
-            requestAnimationFrame(() => {
-              window.print();
-              setBlanko(false);
-            }),
-          );
-        }}
-        className="border-2 border-tief px-4 py-2.5 font-display text-sm font-bold text-tief"
-      >
-        Blanko drucken
-      </button>
-      <p className="text-xs leading-snug text-tief/55">
+
+      <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-tief">
+        <input
+          type="checkbox"
+          checked={blanko}
+          onChange={(e) => setBlanko(e.target.checked)}
+          className="h-4 w-4 accent-[#14505e]"
+        />
+        Blanko-Ansicht (ohne Werte)
+      </label>
+
+      <p className="max-w-md text-xs leading-snug text-tief/55">
         {blanko
-          ? "Blanko-Ansicht: Struktur ohne Werte."
-          : "Blanko mitnehmen. Im Keller gibt es kein Netz, und eine Hand am Handy ist eine Hand weniger zum Messen."}
+          ? "So sieht der Bogen zum Mitnehmen aus: Raumnamen als Gerüst, alles andere leer. Die eingetragenen Werte bleiben erhalten."
+          : "Blanko ausdrucken und mitnehmen. Im Keller eines Altbaus gibt es keinen Empfang, und eine Hand am Handy ist eine Hand weniger zum Messen."}
       </p>
     </div>
   );
@@ -752,11 +807,13 @@ function Zeile({
   wert,
   onChange,
   typ = "text",
+  platzhalter,
 }: {
   label: string;
   wert: string;
   onChange: (v: string) => void;
   typ?: string;
+  platzhalter?: string;
 }) {
   return (
     <label className="block">
@@ -766,6 +823,7 @@ function Zeile({
       <input
         type={typ}
         value={wert}
+        placeholder={platzhalter}
         inputMode={typ === "number" ? "decimal" : undefined}
         onChange={(e) => onChange(e.target.value)}
         className={`${felderKlasse} ${typ === "number" ? "ziffern" : ""} w-full`}

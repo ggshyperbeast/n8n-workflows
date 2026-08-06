@@ -3,6 +3,22 @@ import Link from "next/link";
 import { istAngemeldet, meldeAb, meldeAn, passwortGesetzt } from "@/lib/intern-auth";
 import { eingabeKlasse } from "@/components/ui";
 
+/*
+  ZWINGEND. Ohne diese Zeile prerendert Next den gesamten /intern-Baum als
+  statisches HTML.
+
+  Der Grund ist subtil: Ist INTERN_PASSWORT zur Bauzeit nicht gesetzt, kehrt
+  das Layout zurück, bevor `cookies()` je aufgerufen wird. Ohne Cookie-Zugriff
+  sieht Next keinen dynamischen Anteil und backt die Seite fest ein — der
+  Zugangsschutz läuft dann nie wieder, weil zur Laufzeit gar kein Code mehr
+  ausgeführt wird. Beim Bauen entsteht so entweder eine dauerhaft gesperrte
+  Seite oder, mit gesetztem Passwort, eine dauerhaft ausgelieferte.
+
+  Aufgefallen ist das erst im laufenden Server: Die Umgebungsvariable war
+  gesetzt, und trotzdem kam die Sperrseite zurück.
+*/
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Intern",
   // Der interne Bereich gehört nicht in den Index. Das ist kein

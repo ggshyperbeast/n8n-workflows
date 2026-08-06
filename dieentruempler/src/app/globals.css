@@ -230,6 +230,31 @@
     appearance: none;
   }
 
+  /*
+    Bedienelemente der Eingabefelder gehören nicht aufs Papier: das
+    Kalendersymbol im Datumsfeld und die kleinen Pfeile an Zahlenfeldern.
+    Auf dem Bildschirm sind sie nützlich, gedruckt sind sie Schmutz.
+  */
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button,
+  input[type="date"]::-webkit-calendar-picker-indicator,
+  input[type="date"]::-webkit-inner-spin-button {
+    display: none !important;
+    -webkit-appearance: none;
+  }
+  input[type="number"] {
+    -moz-appearance: textfield;
+  }
+
+  /*
+    Die vorgerechneten Kubikmeter je Raum stehen als Platzhalter im Feld.
+    Auf dem Papier müssen sie lesbar sein, nicht hellgrau.
+  */
+  ::placeholder {
+    color: #444 !important;
+    opacity: 1 !important;
+  }
+
   input[type="checkbox"] {
     border: 1px solid #000 !important;
     width: 11px !important;
@@ -254,15 +279,17 @@
     text-decoration: none !important;
   }
 
-  /* Blanko: Struktur drucken, Werte nicht. */
-  .blanko input,
-  .blanko textarea,
-  .blanko .wert {
-    color: transparent !important;
-  }
-  .blanko input[type="checkbox"] {
-    accent-color: transparent !important;
-  }
+  /*
+    Für „blanko" gibt es hier bewusst KEINE Regel mehr.
+
+    Das lief zuerst über `color: transparent` auf den Eingabefeldern und war
+    doppelt falsch: Die vorgedruckten Raumnamen verschwanden mit, obwohl sie
+    auf einem Blankobogen die Vorlage sind — und Summen, Preistabelle und
+    Auswahlfelder blieben stehen, weil sie keine Eingabefelder sind.
+
+    Der Blanko-Modus rendert deshalb einen leeren Datensatz (siehe
+    Kalkulationsbogen.tsx) statt Werte optisch zu überdecken.
+  */
 }
 
 @media screen {
